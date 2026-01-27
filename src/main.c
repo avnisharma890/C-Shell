@@ -15,7 +15,7 @@ int main(int argc, char *argv[]) {
 
   // eliminate  trailing space
   command[strcspn(command, "\n")] = '\0';
-  printf("%S: command not found", command);
+  printf("%s: command not found", command);
 
   return 0;
 }
