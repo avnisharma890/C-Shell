@@ -23,6 +23,18 @@ int main(int argc, char *argv[]) {
       exit(0);
     }
 
+    // handle echo
+    if(strncmp(command, "echo", 4)==0 && 
+      command[4] ==' ' || command[4] == '\0') {
+        if(command[4]=='\0') {
+          printf("\n");
+        } else {
+          printf("%s\n", command+5); // skip echo
+        }
+        continue; // skip the 'command not found' logic
+    }
+
+    // invalid command
     printf("%s: command not found\n", command);
   }  
 
