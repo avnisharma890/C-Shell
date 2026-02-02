@@ -2,6 +2,10 @@
 #include <stdlib.h>
 #include <string.h>
 
+bool is_builtin(const char *cmd) {
+  return strcmp(cmd, "echo")==0 || strcmp(cmd, "exit")==0 || strcmp(cmd, "type")==0;
+}
+
 int main(int argc, char *argv[]) {
 
   char command[1024]; // buffer for command
@@ -19,6 +23,7 @@ int main(int argc, char *argv[]) {
     // eliminate trailing space
     command[strcspn(command, "\n")] = '\0';
 
+    // exit
     if(strcmp(command, "exit")==0) {
       exit(0);
     }
@@ -32,6 +37,21 @@ int main(int argc, char *argv[]) {
           printf("%s\n", command+5); // skip echo
         }
         continue; // skip the 'command not found' logic
+    }
+
+    // handle type 
+    if(strncmp(command, "type", 4)==0 && 
+      command[4]==' ' || command[4]=='\0') {
+        if(command[4]=='\0') { continue; }
+
+        char *arg = command+5;
+
+        if(is_builtin(arg)) {
+          printf("%s is a shell builtin\n", arg); 
+        } else {
+          printf("%s: not found\n", arg);
+        }
+        continue;
     }
 
     // invalid command
