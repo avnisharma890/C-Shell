@@ -2,6 +2,7 @@
 #include <stdlib.h> // getenv
 #include <string.h> // strtok
 #include <unistd.h> // access
+#include <sys/wait.h> 
 
 // compile-time OS detection to select the correct PATH delimiter
 #ifdef _WIN32
@@ -10,9 +11,48 @@
 #define PATH_SEP ":"
 #endif
 
-
 bool is_builtin(const char *cmd) {
   return strcmp(cmd, "echo")==0 || strcmp(cmd, "exit")==0 || strcmp(cmd, "type")==0;
+}
+
+void split_args(char *cmd, char **argv) {
+  int argc = 0; // count the arguments found
+
+  // find the first space, replace with '\0' and point to the start
+  char *token = strtok(cmd," "); // strtok modifies the string
+
+  while(token && argc<63) {
+    argv[argc++] = token;
+    token = strtok(NULL," "); // continue spliting the same string
+  }
+
+  // in Unix, argv ends when it hits NULL
+  argv[argc] = NULL;
+}
+
+// fork → child runs command
+// exec → child becomes program
+// wait → parent pauses
+
+// run external commands
+void run_external(char **argv) {
+  // create a child process; parent gets pid>0, child gets pid==0
+  pid_t pid = fork(); 
+
+  if(pid==0) { 
+    // replace  this process with external program
+    execvp(argv[0],argv); // (program name, argument list)
+
+    // only runs if exec fails
+    printf("%s: command not found\n", argv[0]);
+    _exit(1); // avoid flushing buffer twice
+  } else if(pid>0) { 
+    // parent (shell) : wait for child to finish
+    waitpid(pid,NULL,0);
+  } else {
+    // fork failed
+    perror("fork");
+  }
 }
 
 int find_executable(const char *cmd, char *result, size_t size) {
@@ -46,7 +86,6 @@ int find_executable(const char *cmd, char *result, size_t size) {
 }
 
 int main(int argc, char *argv[]) {
-
   char command[1024]; // buffer for command
   setbuf(stdout, NULL); // flush
 
@@ -69,7 +108,7 @@ int main(int argc, char *argv[]) {
 
     // handle echo
     if(strncmp(command, "echo", 4)==0 && 
-      command[4] ==' ' || command[4] == '\0') {
+      (command[4] ==' ' || command[4] == '\0')) {
         if(command[4]=='\0') {
           printf("\n");
         } else {
@@ -80,7 +119,7 @@ int main(int argc, char *argv[]) {
 
     // handle type 
     if(strncmp(command, "type", 4)==0 && 
-      command[4]==' ' || command[4]=='\0') {
+      (command[4]==' ' || command[4]=='\0')) {
         if(command[4]=='\0') { continue; }
 
         char *arg = command+5;
@@ -89,7 +128,7 @@ int main(int argc, char *argv[]) {
           printf("%s is a shell builtin\n", arg); 
         } else {
           // handle PATH
-          char full_path[4069];
+          char full_path[4096];
 
           if(find_executable(arg,full_path,sizeof(full_path))) {
             printf("%s is %s\n",arg,full_path);
@@ -98,6 +137,15 @@ int main(int argc, char *argv[]) {
           }
         }
         continue;
+    }
+
+    // handle external commands
+    char *cmd_argv[64];
+    split_args(command,cmd_argv);
+
+    if(!is_builtin(cmd_argv[0])) {
+      run_external(cmd_argv);
+      continue;
     }
 
     // invalid command
